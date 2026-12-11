@@ -21,7 +21,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
   group: rebase-and-build
@@ -92,23 +91,6 @@ jobs:
           git push origin "$backup"
           git push --force-with-lease origin "HEAD:$FEATURE_BRANCH"
           echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Open issue on conflict
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ steps.target.outputs.ref }}
-        run: |
-          title="Rebase conflict onto $TARGET"
-          # Don't spam: skip if an open issue for this target already exists
-          if gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number' | grep -q .; then
-            exit 0
-          fi
-          body=$(printf 'Automatic rebase of `%s` onto `%s` failed.\n\nConflicting files:\n%s\n\nResolve locally:\n```\ngit fetch upstream --tags\ngit checkout %s\ngit rebase %s\n# fix conflicts, then\ngit push --force-with-lease\n```\nRun: %s' \
-            "$FEATURE_BRANCH" "$TARGET" "$(sed 's/^/- `/; s/$/`/' conflicts.txt 2>/dev/null)" \
-            "$FEATURE_BRANCH" "$TARGET" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
-          gh issue create --title "$title" --body "$body"
 
   build:
     needs: rebase
